@@ -53,7 +53,8 @@ ok "$DOMINIO"
 paso "Archivo .env.prod"
 ENV="$REPO/.env.prod"
 if [ ! -f "$ENV" ]; then
-  umask 077
+  # Se crea ya con 0600; un umask global dejaría ilegibles para apt y caddy los archivos de más abajo.
+  install -m 0600 /dev/null "$ENV"
   cat > "$ENV" << EOT
 NEO4J_PASSWORD=$(openssl rand -hex 24)
 ADMIN_PASSWORD=$(openssl rand -base64 12 | tr -dc 'A-Za-z0-9' | head -c 14)
@@ -88,7 +89,8 @@ if ! grep -q '^import /etc/caddy/sitios/\*.caddy' /etc/caddy/Caddyfile 2> /dev/n
   printf '# Cada sitio en /etc/caddy/sitios/*.caddy\nimport /etc/caddy/sitios/*.caddy\n' > /etc/caddy/Caddyfile
 fi
 sed "s/{{DOMINIO}}/$DOMINIO/" "$REPO/deploy/Caddyfile.plantilla" > /etc/caddy/sitios/memoria-vial.caddy
-caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
+# Como usuario caddy: validar abre el log y, si lo crea root, el servicio no puede escribirlo.
+runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
 systemctl enable --now caddy > /dev/null 2>&1
 systemctl reload caddy
 ok "Caddy sirve https://$DOMINIO → 127.0.0.1:8501"
@@ -111,10 +113,10 @@ fi
 
 paso "Tareas programadas (cron)"
 cat > /etc/cron.d/memoria-vial << EOT
-# Memoria Vial Segura (deploy/instalar.sh). Horas en America/Lima.
-CRON_TZ=America/Lima
-15 6 * * * root cd $REPO && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T app python flujo/run_daily.py --hoy >> /var/log/memoria-vial-diario.log 2>&1
-0 3 * * * root bash $REPO/deploy/respaldo.sh >> /var/log/memoria-vial-respaldo.log 2>&1
+# Memoria Vial Segura (deploy/instalar.sh). Horas en UTC (Lima = UTC-5, sin horario de verano):
+# el cron de Ubuntu no admite CRON_TZ y el servidor está en UTC. 11:15 = 06:15 Lima; 08:00 = 03:00 Lima.
+15 11 * * * root cd $REPO && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T app python flujo/run_daily.py --hoy >> /var/log/memoria-vial-diario.log 2>&1
+0 8 * * * root bash $REPO/deploy/respaldo.sh >> /var/log/memoria-vial-respaldo.log 2>&1
 EOT
 chmod 0644 /etc/cron.d/memoria-vial
 ok "flujo diario 06:15 y respaldo 03:00 (hora de Lima)"
