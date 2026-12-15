@@ -43,7 +43,7 @@ k1.metric("Tramos con incidentes", len(df), border=True)
 k2.metric("Incidentes en el filtro", int(df["n"].sum()) if not df.empty else 0, border=True)
 k3.metric("Máximo en un tramo", int(df["n"].max()) if not df.empty else 0, border=True)
 
-mapa = folium.Map(location=[-11.965, -77.073], zoom_start=14, tiles="CartoDB positron", control_scale=True)
+mapa = folium.Map(location=[-11.965, -77.073], zoom_start=14, tiles="OpenStreetMap", control_scale=True)
 folium.GeoJson(comun.geojson("limite.geojson"), name="Límite de Los Olivos",
                style_function=lambda _: {"color": "#52514e", "weight": 2, "fillOpacity": 0, "dashArray": "6 4"}).add_to(mapa)
 for s in sectores:
