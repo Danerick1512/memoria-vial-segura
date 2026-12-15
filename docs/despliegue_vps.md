@@ -63,6 +63,19 @@ grafo con `preparar.py`. Al final muestra la URL.
 `memoria-vial.51-79-10-20.sslip.io` → `51.79.10.20`, y Let's Encrypt emite el certificado para él. Para usar
 un dominio propio, crea un registro A hacia la IP del VPS y pasa `--dominio`.
 
+### Detrás de Cloudflare (recomendado con dominio propio)
+
+Así la IP del VPS no aparece en la URL ni en el DNS, y el servidor solo acepta tráfico web que pase por Cloudflare.
+
+1. En Cloudflare › DNS: registro **A** `memoria-vial` → IP del VPS, con el proxy activado (nube naranja).
+2. En Cloudflare › Rules › Configuration Rules: para `memoria-vial.<dominio>`, **SSL: Full**. Solo afecta a
+   ese subdominio, no al resto del dominio.
+3. En el VPS: `sudo bash deploy/instalar.sh --dominio memoria-vial.<dominio> --cloudflare`.
+
+Con `--cloudflare`, ufw deja 80 y 443 abiertos solo a los rangos de https://www.cloudflare.com/ips/ y Caddy usa
+un certificado propio (`tls internal`) para el tramo Cloudflare → VPS. El visitante ve el certificado de
+Cloudflare. Vuelve a ejecutar el instalador si Cloudflare publica rangos nuevos.
+
 ### 4. Modo administrador
 
 Los botones que modifican el grafo (ejecutar el ciclo diario y revertir) solo aparecen tras entrar con la

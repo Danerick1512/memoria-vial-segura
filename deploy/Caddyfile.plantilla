@@ -1,5 +1,6 @@
-# Memoria Vial Segura: HTTPS automático (Let's Encrypt) y proxy a Streamlit.
+# Memoria Vial Segura: HTTPS automático (Let's Encrypt, o certificado propio detrás de Cloudflare) y proxy a Streamlit.
 {{DOMINIO}} {
+	{{TLS}}
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"

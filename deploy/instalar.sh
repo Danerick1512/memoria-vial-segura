@@ -4,6 +4,11 @@
 #
 #   sudo bash deploy/instalar.sh                     # dominio gratuito <nombre>.<ip>.sslip.io
 #   sudo bash deploy/instalar.sh --dominio mi.dominio.com
+#   sudo bash deploy/instalar.sh --dominio memoria-vial.egnova.pe --cloudflare
+#
+# Con --cloudflare el dominio va detrás del proxy de Cloudflare (nube naranja) y la IP del VPS no se ve:
+# los puertos 80 y 443 solo aceptan conexiones desde las IP de Cloudflare, y Caddy usa un certificado
+# propio para el tramo Cloudflare → VPS (en Cloudflare, SSL/TLS en modo "Full" para ese subdominio).
 #
 # Hace: abre 80 y 443 en ufw, instala Caddy (HTTPS automático) en el host, prepara /opt/memoria-vial,
 # crea .env.prod con claves aleatorias, levanta Neo4j + app, carga el grafo si está vacío y programa
@@ -13,9 +18,11 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BASE=${MV_BASE:-/opt/memoria-vial}
 DOMINIO=""
+CLOUDFLARE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dominio) DOMINIO=$2; shift 2 ;;
+    --cloudflare) CLOUDFLARE=1; shift ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
 done
@@ -71,8 +78,24 @@ fi
 
 paso "Cortafuegos: 80 y 443 para Caddy"
 if command -v ufw > /dev/null; then
-  ufw allow 80/tcp > /dev/null && ufw allow 443/tcp > /dev/null
-  ok "ufw permite 80 y 443"
+  if [ "$CLOUDFLARE" -eq 1 ]; then
+    rangos=$(curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6) \
+      || morir "No pude descargar las IP de Cloudflare."
+    # Quita las reglas abiertas a todo internet y las de Cloudflare anteriores, y pone las vigentes.
+    ufw delete allow 80/tcp > /dev/null 2>&1 || true
+    ufw delete allow 443/tcp > /dev/null 2>&1 || true
+    while ufw status numbered | grep -q 'memoria-vial-cloudflare'; do
+      num=$(ufw status numbered | grep 'memoria-vial-cloudflare' | head -1 | sed -E 's/^\[ *([0-9]+)\].*/\1/')
+      ufw --force delete "$num" > /dev/null
+    done
+    for r in $rangos; do
+      ufw allow proto tcp from "$r" to any port 80,443 comment memoria-vial-cloudflare > /dev/null
+    done
+    ok "80 y 443 solo desde Cloudflare ($(echo "$rangos" | wc -w) rangos)"
+  else
+    ufw allow 80/tcp > /dev/null && ufw allow 443/tcp > /dev/null
+    ok "ufw permite 80 y 443"
+  fi
 fi
 
 paso "Caddy (repositorio oficial)"
@@ -88,7 +111,9 @@ if ! grep -q '^import /etc/caddy/sitios/\*.caddy' /etc/caddy/Caddyfile 2> /dev/n
   [ -f /etc/caddy/Caddyfile ] && cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.antes-memoria-vial"
   printf '# Cada sitio en /etc/caddy/sitios/*.caddy\nimport /etc/caddy/sitios/*.caddy\n' > /etc/caddy/Caddyfile
 fi
-sed "s/{{DOMINIO}}/$DOMINIO/" "$REPO/deploy/Caddyfile.plantilla" > /etc/caddy/sitios/memoria-vial.caddy
+TLS=""
+[ "$CLOUDFLARE" -eq 1 ] && TLS="tls internal"
+sed -e "s/{{DOMINIO}}/$DOMINIO/" -e "s/{{TLS}}/$TLS/" "$REPO/deploy/Caddyfile.plantilla" > /etc/caddy/sitios/memoria-vial.caddy
 # Como usuario caddy: validar abre el log y, si lo crea root, el servicio no puede escribirlo.
 runuser -u caddy -- caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
 systemctl enable --now caddy > /dev/null 2>&1
