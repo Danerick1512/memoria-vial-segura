@@ -1,0 +1,57 @@
+# Producción en el VPS: app + Neo4j. HTTPS lo da Caddy instalado en el host (ver docs/despliegue_vps.md).
+# Ningún puerto queda abierto a internet: la app solo escucha en 127.0.0.1:8501 y Neo4j en 127.0.0.1:7474/7687
+# (para entrar al Neo4j Browser con un túnel SSH).
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Los datos van en carpetas del host (MV_BASE, por defecto /opt/memoria-vial), no en volúmenes de Docker:
+# si el servidor ejecuta `docker volume prune` (como la limpieza nocturna del servidor de CI), el grafo no se pierde.
+name: memoria-vial
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Falta NEO4J_PASSWORD en .env.prod}
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512M
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - ${MV_BASE:-/opt/memoria-vial}/neo4j-data:/data
+      - ${MV_BASE:-/opt/memoria-vial}/respaldos:/respaldos
+    # Límites para no quitarle recursos a otros servicios del servidor (p. ej. un runner de CI).
+    mem_limit: 2g
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+  app:
+    build: .
+    image: memoria-vial-app:latest
+    restart: unless-stopped
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    environment:
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+      CORPUS_DIR: /corpus
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ${MV_BASE:-/opt/memoria-vial}/datos:/app/data
+      - ${MV_BASE:-/opt/memoria-vial}/corpus:/corpus:ro
+    mem_limit: 2500m
+    cpus: 2

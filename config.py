@@ -12,7 +12,8 @@ RAIZ = Path(__file__).resolve().parent
 load_dotenv(RAIZ / ".env")
 
 # --- Rutas -------------------------------------------------------------------
-CORPUS = RAIZ.parent / "corpus"
+# En el servidor el corpus se monta aparte (CORPUS_DIR); en local está junto al proyecto.
+CORPUS = Path(os.getenv("CORPUS_DIR") or RAIZ.parent / "corpus")
 PAGINAS_JSONL = CORPUS / "paginas.jsonl"
 INVENTARIO_CSV = CORPUS / "inventario.csv"
 TRIPLETAS_JSON = CORPUS / "vigia-lima-nlp" / "output" / "tripletas_extraidas.json"
@@ -49,6 +50,10 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "claude-opus-5-5")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "intfloat/multilingual-e5-small")
 EMBED_DIM = 384
+
+# --- Interfaz -------------------------------------------------------------------
+# Clave del modo administrador (botones que modifican el grafo). Vacía = modo admin desactivado.
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 
 ETIQUETA_SINTETICO = "Datos sintéticos — prototipo TRL 4"
 

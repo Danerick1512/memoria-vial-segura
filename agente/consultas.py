@@ -182,16 +182,59 @@ def calidad_pln() -> list[dict]:
                    c.n_sin_tramo AS n_sin_tramo ORDER BY fecha""")
 
 
-def incidentes_mapa(desde: str, hasta: str, modalidad=None, medio=None, franja=None) -> list[dict]:
+def incidentes_mapa(desde: str, hasta: str, modalidad=None, medio=None, franja=None, sector=None) -> list[dict]:
     return leer("""MATCH (i:Incidente)-[:OCURRE_EN]->(t:Tramo)
                    WHERE i.fecha >= date($desde) AND i.fecha <= date($hasta)
                      AND ($modalidad IS NULL OR EXISTS { (i)-[:TIPO]->(:Modalidad {id: $modalidad}) })
                      AND ($medio IS NULL OR EXISTS { (i)-[:USA]->(:Medio {nombre: $medio}) })
                      AND ($franja IS NULL OR i.franja = $franja)
+                     AND ($sector IS NULL OR EXISTS { (t)-[:CUBIERTO_POR]->(:Sector {id: $sector}) })
                    MATCH (i)-[:REGISTRADO_EN]->(r:Reporte)
-                   RETURN t.id AS tramo, t.via AS via, t.cuadra AS cuadra, t.geom_wkt AS wkt, count(i) AS n,
+                   OPTIONAL MATCH (t)-[:CUBIERTO_POR]->(s:Sector)
+                   RETURN t.id AS tramo, t.via AS via, t.cuadra AS cuadra, t.geom_wkt AS wkt, s.id AS sector, count(i) AS n,
                           collect(r.id)[..8] AS reportes""",
-                desde=desde, hasta=hasta, modalidad=modalidad, medio=medio, franja=franja)
+                desde=desde, hasta=hasta, modalidad=modalidad, medio=medio, franja=franja, sector=sector)
+
+
+def reportes_de_tramo(tramo: str, desde: str, hasta: str) -> list[dict]:
+    """Detalle de un tramo del mapa: cada incidente con su reporte de origen."""
+    return leer("""MATCH (i:Incidente)-[:OCURRE_EN]->(:Tramo {id: $tramo})
+                   WHERE i.fecha >= date($desde) AND i.fecha <= date($hasta)
+                   MATCH (i)-[:REGISTRADO_EN]->(r:Reporte)
+                   OPTIONAL MATCH (i)-[:TIPO]->(m:Modalidad) OPTIONAL MATCH (i)-[:USA]->(me:Medio)
+                   RETURN r.id AS reporte, toString(i.fecha) AS fecha, i.hora AS hora, m.nombre AS modalidad,
+                          me.nombre AS medio, r.texto AS texto
+                   ORDER BY fecha DESC, hora DESC""", tramo=tramo, desde=desde, hasta=hasta)
+
+
+def resumen_semanal(ref: date) -> dict:
+    """Incidentes de los últimos 7 días frente a los 7 anteriores (para los KPI con variación)."""
+    r = leer("""MATCH (i:Incidente)
+                WITH i, duration.inDays(i.fecha, date($ref)).days AS d
+                WHERE d >= 0 AND d < 14
+                OPTIONAL MATCH (i)-[:TIPO]->(m:Modalidad)
+                RETURN sum(CASE WHEN d < 7 THEN 1 ELSE 0 END) AS actual,
+                       sum(CASE WHEN d >= 7 THEN 1 ELSE 0 END) AS previa,
+                       count(DISTINCT CASE WHEN d < 7 THEN m.id END) AS modalidades_actual,
+                       count(DISTINCT CASE WHEN d >= 7 THEN m.id END) AS modalidades_previa""", ref=ref.isoformat())
+    return r[0] if r else {"actual": 0, "previa": 0, "modalidades_actual": 0, "modalidades_previa": 0}
+
+
+def buscar_reportes_lista(texto: str = "", limite: int = 100) -> list[dict]:
+    """Buscador de la pestaña Trazabilidad: por código o por palabras del relato."""
+    return leer("""MATCH (r:Reporte)<-[:REGISTRADO_EN]-(i:Incidente)
+                   WHERE $q = '' OR r.id CONTAINS toUpper($q) OR toLower(r.texto) CONTAINS toLower($q)
+                   OPTIONAL MATCH (i)-[:TIPO]->(m:Modalidad) OPTIONAL MATCH (i)-[:OCURRE_EN]->(t:Tramo)
+                   RETURN r.id AS id, toString(i.fecha) AS fecha, m.nombre AS modalidad, t.via AS via, t.cuadra AS cuadra
+                   ORDER BY r.id DESC LIMIT $limite""", q=texto.strip(), limite=limite)
+
+
+def documentos() -> list[dict]:
+    return leer("""MATCH (d:Documento) OPTIONAL MATCH (d)-[:TIENE_PAGINA]->(p:Pagina)
+                   WITH d, p ORDER BY p.pagina
+                   RETURN d.cita AS cita, d.titulo AS titulo, d.categoria AS categoria, d.url AS url,
+                          collect(p.pagina) AS paginas
+                   ORDER BY d.titulo""")
 
 
 # --- Trazabilidad (PROV-O) ------------------------------------------------------------------------

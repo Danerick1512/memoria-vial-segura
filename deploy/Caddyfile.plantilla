@@ -1,0 +1,18 @@
+# Memoria Vial Segura: HTTPS automático (Let's Encrypt, o certificado propio detrás de Cloudflare) y proxy a Streamlit.
+{{DOMINIO}} {
+	{{TLS}}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8501
+	log {
+		output file /var/log/caddy/memoria-vial.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

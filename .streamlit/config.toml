@@ -1,4 +1,27 @@
 [browser]
 gatherUsageStats = false
+
 [server]
 headless = true
+enableXsrfProtection = true
+maxUploadSize = 5
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#256abf"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6fb"
+textColor = "#1c2533"
+borderColor = "#dbe3ee"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+font = "sans-serif"
+headingFont = "sans-serif"
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#f3f6fb"
+secondaryBackgroundColor = "#ffffff"
