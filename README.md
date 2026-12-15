@@ -35,6 +35,19 @@ streamlit run app/streamlit_app.py                                              
   (`intfloat/multilingual-e5-small`).
 - Linux/macOS: igual, con `python3.11 -m venv .venv && source .venv/bin/activate`.
 
+### Despliegue en un servidor propio (VPS)
+
+Neo4j y la app en Docker Compose, con HTTPS automático (Caddy) y dominio gratuito `sslip.io`:
+
+```bash
+git clone https://github.com/Danerick1512/memoria-vial-segura.git /opt/memoria-vial/app
+# sube el corpus a /opt/memoria-vial/corpus (3 archivos) y luego:
+cd /opt/memoria-vial/app && sudo bash deploy/instalar.sh
+```
+
+Guía completa, operación, respaldos y convivencia con el servidor de CI: [docs/despliegue_vps.md](docs/despliegue_vps.md).
+Los botones que modifican el grafo solo aparecen en **modo administrador** (`ADMIN_PASSWORD`).
+
 ### Despliegue en la nube (Streamlit Community Cloud + Neo4j AuraDB Free)
 
 1. **AuraDB**: en https://console.neo4j.io crea una instancia *AuraDB Free* y guarda la URI
@@ -83,7 +96,7 @@ flowchart LR
     CORP -->|embeddings e5| NEO
     NEO --> BOL["boletin/generar.py"]
     NEO --> AG["agente/<br/>router → Cypher plantilla → Text2Cypher<br/>→ vectorial híbrido → síntesis con citas"]
-    AG --> APP["app/streamlit_app.py<br/>Chat · Mapa · Boletín · Dashboard · Trazabilidad · SECI"]
+    AG --> APP["app/ (Streamlit, una página por sección)<br/>Inicio · Chat · Mapa · Boletín · Dashboard · Trazabilidad · SECI · Acerca de"]
     BOL --> APP
 ```
 
@@ -106,7 +119,8 @@ memoria-vial/
 ├─ flujo/          run_daily.py · programar_tarea.ps1
 ├─ agente/         parametros.py (router) · consultas.py (plantillas) · text2cypher.py · vectorial.py · sintesis.py · agente.py
 ├─ boletin/        generar.py
-├─ app/            streamlit_app.py
+├─ app/            streamlit_app.py (navegación) · comun.py · paginas/ · recursos/
+├─ deploy/         instalar.sh · respaldo.sh · Caddyfile.plantilla (VPS)
 ├─ ontologia/      catalogos.py · exportar_ttl.py · memoria_vial.ttl · mapeo_iccs.csv
 ├─ eval/           preguntas.yaml · run_eval.py · rag_simple.py
 ├─ tests/          pytest (idempotencia, guardas Text2Cypher, preguntas plantadas, PLN, privacidad)

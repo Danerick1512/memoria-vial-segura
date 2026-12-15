@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" role="img" aria-label="Memoria Vial Segura">
+  <rect x="2" y="4" width="40" height="40" rx="10" fill="#184f95"/>
+  <path d="M15 40 L20 8 M29 40 L24 8" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M22 14 v4 M22 23 v4 M22 32 v4" stroke="#f5b942" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="52" y="22" font-family="Inter, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0d366b">Memoria Vial</text>
+  <text x="52" y="40" font-family="Inter, Segoe UI, sans-serif" font-size="13" font-weight="500" fill="#3987e5">Segura · Los Olivos</text>
+</svg>

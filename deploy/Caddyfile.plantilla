@@ -1,0 +1,17 @@
+# Memoria Vial Segura: HTTPS automático (Let's Encrypt) y proxy a Streamlit.
+{{DOMINIO}} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8501
+	log {
+		output file /var/log/caddy/memoria-vial.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
